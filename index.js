@@ -183,6 +183,10 @@ async function handle(sock,m){
   return;
  }
  if(t==='.games'){await gameCommand(sock,m,jid,sender,t);return}
+ if(!group&&/^\\.game\\s+/i.test(t)){
+  await sock.sendMessage(jid,{text:reply('🎮 Game multiplayer Ell_Sigma harus dijalankan di grup WhatsApp agar semua pemain bisa bergabung.\n\nCara memulai:\n1. Buka grup tempat kamu ingin bermain.\n2. Ketik .game tebakpelaku\n3. Semua pemain ketik MENGERTI di grup itu.\n4. Host lanjutkan dengan .gamelock setelah minimal 4 pemain siap.\n\nKetik .games untuk melihat daftar game.')},{quoted:m});
+  return;
+ }
  if(group&&t){
   if(await gameCommand(sock,m,jid,sender,t))return;
   if(t==='.callgroup'||t==='.call'){
