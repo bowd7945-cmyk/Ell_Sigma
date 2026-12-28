@@ -8,8 +8,7 @@ const reply=t=>String(t)+FOOT, clean=j=>String(j||'').replace(/:\\d+@/,'@');
 const fileFor=j=>path.join(DATA,j.replace(/[^a-z0-9_-]/gi,'_')+'.json');
 const load=j=>{try{return JSON.parse(fs.readFileSync(fileFor(j),'utf8'))}catch{return null}};
 const save=(j,g)=>fs.writeFileSync(fileFor(j),JSON.stringify(g,null,2));
-const cool=new Map(),pollTimers=new Map();
-const pollKey=id=>String(id||'');
+const cool=new Map(),pollTimers=new Map(),activePolls=new Map();
 async function finishVoting(sock,jid,g){
  if(!g||g.status!=='voting'||g.poll_closed)return;
  g.poll_closed=true;g.status='between_rounds';
@@ -30,7 +29,7 @@ async function finishVoting(sock,jid,g){
   if(entry){g.eliminated_players.push(entry[0]);message+='\n\n❌ '+loser.name+' TERELIMINASI otomatis!';}
   else message+='\n\nTidak dapat mencocokkan nama pemain; eliminasi dibatalkan.';
  }
- g.poll_updates=[];g.poll_creation_message=null;g.poll_message_id=null;g.poll_participants=[];save(jid,g);
+ g.poll_updates=[];g.poll_creation_message=null;g.poll_message_id=null;g.poll_participants=[];activePolls.delete(String(g.poll_message_id||''));save(jid,g);
  const timer=pollTimers.get(jid);if(timer)clearTimeout(timer);pollTimers.delete(jid);
  await sock.sendMessage(jid,{text:reply(message+'\n\nHost dapat memulai ronde berikutnya dengan .gamestart. Pemain tereliminasi tidak akan masuk polling berikutnya.')});
 }
@@ -90,7 +89,7 @@ async function gameCommand(sock,m,jid,sender,t){
   if(players.some(([,p])=>!p.confirmed)){await sock.sendMessage(jid,{text:reply('Semua pemain wajib konfirmasi.')});return true}
   g.status='voting';g.round++;g.poll_updates=[];g.poll_closed=false;g.poll_deadline=Date.now()+60000;
   const poll=await sock.sendMessage(jid,{poll:{name:'🗳️ VOTING RONDE '+g.round+' — '+g.game,values:players.map(([,p])=>p.username),selectableCount:1}});
-  g.poll_message_id=poll.key.id;g.poll_session_id=g.session_id;g.poll_participants=players.map(([id])=>id);g.poll_creation_message=poll.message;save(jid,g);
+  g.poll_message_id=poll.key.id;g.poll_session_id=g.session_id;g.poll_participants=players.map(([id])=>id);g.poll_creation_message=poll.message;activePolls.set(String(poll.key.id),g);save(jid,g);
   scheduleVotingEnd(sock,jid,g);
   await sock.sendMessage(jid,{text:reply('🗳️ Polling resmi aktif selama 60 detik. Suara akan direkap otomatis dan pemain dengan suara terbanyak akan dieliminasi. Jika seri, tidak ada eliminasi.')});return true;
  }
@@ -116,8 +115,8 @@ async function connect(){
  const {state,saveCreds}=await useMultiFileAuthState(AUTH);
  const sock=makeWASocket({auth:state,logger:pino({level:process.env.LOG_LEVEL||'silent'}),printQRInTerminal:true,browser:['Ell_Sigma','Chrome','1.0.0'],markOnlineOnConnect:false,syncFullHistory:false,getMessage:async key=>{for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(g.poll_message_id===key.id&&g.poll_creation_message)return g.poll_creation_message}catch{}}return undefined}});
  sock.ev.on('creds.update',saveCreds);
- sock.ev.on('messages.update',async updates=>{for(const {key,update} of updates){if(!update.pollUpdates?.length)continue;for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;let g;try{g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'))}catch{continue}if(g.poll_message_id!==key.id||g.status!=='voting'||g.poll_closed)continue;g.poll_updates=Array.isArray(g.poll_updates)?g.poll_updates:[];g.poll_updates.push(...update.pollUpdates);fs.writeFileSync(path.join(DATA,f),JSON.stringify(g,null,2));break;}}});
- sock.ev.on('connection.update',u=>{if(u.connection==='open'){console.log('Ell_Sigma v27.0 connected');for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(g.status==='voting'&&!g.poll_closed){const jid=g.chat_jid;if(jid)scheduleVotingEnd(sock,jid,g)}}catch{}}}if(u.connection==='close'){const c=u.lastDisconnect?.error?.output?.statusCode;console.log('Connection closed:',c);if(c!==DisconnectReason.loggedOut)setTimeout(connect,3000);else console.log('Logged out: pair again to reconnect')}}); 
+ sock.ev.on('messages.update',async updates=>{for(const {key,update} of updates){if(!update.pollUpdates?.length)continue;let g=activePolls.get(String(key.id));if(!g){for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const candidate=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(candidate.poll_message_id===key.id){g=candidate;activePolls.set(String(key.id),g);break}}catch{}}}if(!g||g.status!=='voting'||g.poll_closed)continue;g.poll_updates=Array.isArray(g.poll_updates)?g.poll_updates:[];g.poll_updates.push(...update.pollUpdates);save(g.chat_jid||key.remoteJid,g);}}});
+ sock.ev.on('connection.update',u=>{if(u.connection==='open'){console.log('Ell_Sigma v27.0 connected');for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(g.status==='voting'&&!g.poll_closed){const jid=g.chat_jid;if(jid){if(g.poll_message_id)activePolls.set(String(g.poll_message_id),g);scheduleVotingEnd(sock,jid,g)}}}catch{}}}if(u.connection==='close'){const c=u.lastDisconnect?.error?.output?.statusCode;console.log('Connection closed:',c);if(c!==DisconnectReason.loggedOut)setTimeout(connect,3000);else console.log('Logged out: pair again to reconnect')}}); 
  sock.ev.on('messages.upsert',async({messages,type})=>{if(type!=='notify')return;for(const m of messages){try{await handle(sock,m)}catch(e){console.error('[MESSAGE]',e)}}});
 }
 connect().catch(e=>{console.error(e);process.exit(1)});
