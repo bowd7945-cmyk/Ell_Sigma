@@ -29,7 +29,7 @@ async function finishVoting(sock,jid,g){
   if(entry){g.eliminated_players.push(entry[0]);message+='\n\n❌ '+loser.name+' TERELIMINASI otomatis!';}
   else message+='\n\nTidak dapat mencocokkan nama pemain; eliminasi dibatalkan.';
  }
- g.poll_updates=[];g.poll_creation_message=null;g.poll_message_id=null;g.poll_participants=[];activePolls.delete(String(g.poll_message_id||''));save(jid,g);
+ const finishedPollId=g.poll_message_id;g.poll_updates=[];g.poll_creation_message=null;g.poll_message_id=null;g.poll_participants=[];activePolls.delete(String(finishedPollId||''));save(jid,g);
  const timer=pollTimers.get(jid);if(timer)clearTimeout(timer);pollTimers.delete(jid);
  await sock.sendMessage(jid,{text:reply(message+'\n\nHost dapat memulai ronde berikutnya dengan .gamestart. Pemain tereliminasi tidak akan masuk polling berikutnya.')});
 }
