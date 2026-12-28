@@ -55,7 +55,7 @@ async function media(sock,m,jid){
   const b=await downloadMediaMessage(m,'buffer',{}, {logger:pino({level:'silent'})});
   if(!b||b.length>MAX)throw Error('Media melebihi 15 MB atau kosong');
   const input=path.join(dir,'input'),st=path.join(dir,'sticker.webp');fs.writeFileSync(input,b);
-  if(img){await sharp(input).rotate().resize(512,512,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).webp({quality:68,effort:6,smartSubsample:true}).toFile(st);
+  if(img){await sharp(input).rotate().resize(512,512,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).webp({quality:100,lossless:true,effort:6}).toFile(st);
    await sock.sendMessage(jid,{sticker:fs.readFileSync(st),packname:'Ell_Sigma v27.0',author:'Create by Ell_Sigma'},{quoted:m});
   }else{
    const sound=await new Sticker(b,{pack:'Ell_Sigma v27.0',author:'Create by Ell_Sigma',type:StickerTypes.FULL,maxDuration:30,maxSize:950*1024,fps:15}).toSoundSticker();
