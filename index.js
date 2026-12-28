@@ -154,9 +154,14 @@ async function gameCommand(sock,m,jid,sender,t){
 async function handle(sock,m){
  const jid=m.key.remoteJid;if(!jid||m.key.fromMe)return;
  const group=jid.endsWith('@g.us'),sender=clean(m.key.participant||jid),t=textOf(m).trim();
- if(group&&await media(sock,m,jid))return;
+ if(t.toLowerCase()==='.ss'){
+  if(!(await media(sock,m,jid))){
+   await sock.sendMessage(jid,{text:reply('Kirim foto atau video dengan caption .ss agar aku ubah menjadi stiker. Video akan dibuat menjadi sound sticker jika format dan durasinya didukung.')},{quoted:m});
+  }
+  return;
+ }
  if(t==='.menu'){
-  await sock.sendMessage(jid,{text:reply('👋 HALO! SELAMAT DATANG DI ELL_SIGMA!\n\nAku Ell_Sigma, bot WhatsApp yang siap nemenin grup kamu. ✨\n\n╭──「 🤖 MENU UTAMA 」\n│ 🎮 .games — daftar permainan\n│ 🖼️ Kirim foto — buat stiker\n│ 🎞️ Kirim video — buat sound sticker\n│ 📞 .callgroup — tag anggota grup\n╰──────────────\n\n╭──「 🎮 GAME MULTIPLAYER 」\n│ .game [game] [mode]\n│ MENGERTI — ikut bermain\n│ .gamelock — tutup pendaftaran (host)\n│ .nama [nama] — isi nama peserta\n│ .gamestart — mulai (host)\n│ .gamestatus — status game\n│ .gameend — akhiri game (host)\n│ .jawab [jawaban] — jawab quiz/tebak kata\n│ .kata [kata] — sambung kata\n╰──────────────\n\nContoh: .game quiz duo\nKetik .games untuk daftar game.')},{quoted:m});
+  await sock.sendMessage(jid,{text:reply('👋 Selamat datang di Ell_Sigma.\\nBot sederhana untuk stiker dan permainan grup.\\n\\nFITUR\\n🎨 .ss — ubah foto/video menjadi stiker\\n🎮 .games — daftar permainan\\n📣 .callgroup — tag anggota grup\\n\\nMULTIPLAYER\\n.game [game] [solo|duo|tim] — buat sesi\\nMENGERTI — ikut pendaftaran\\n.gamelock — tutup pendaftaran (host)\\n.nama [nama] — isi nama peserta\\n.gamestart — mulai permainan (host)\\n.gamestatus — lihat status sesi\\n.gameend — akhiri sesi (host)\\n.jawab [jawaban] — jawab quiz/tebak kata\\n.kata [kata] — sambung kata\\n\\nContoh: .game quiz duo\\nKetik .games untuk melihat pilihan game.')},{quoted:m});
   return;
  }
  if(group&&t){
