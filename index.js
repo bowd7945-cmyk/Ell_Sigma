@@ -1,8 +1,12 @@
 'use strict';
 const fs=require('fs'),path=require('path'),os=require('os'),{spawn}=require('child_process'),readline=require('readline/promises');
 const {default:makeWASocket,DisconnectReason,useMultiFileAuthState,downloadMediaMessage,getAggregateVotesInPollMessage,generateWAMessageFromContent,prepareWAMessageMedia,proto}=require('@whiskeysockets/baileys');
-const {Sticker,StickerTypes,patchBaileysProto}=require('wa-sticker-formatter');
+const stickerFormatter=require('wa-sticker-formatter');
+const Sticker=stickerFormatter.Sticker||stickerFormatter.default;
+const StickerTypes=stickerFormatter.StickerTypes;
+const patchBaileysProto=stickerFormatter.patchBaileysProto;
 if (typeof patchBaileysProto === 'function') patchBaileysProto(proto);
+console.log('[STICKER LIBRARY]',require.resolve('wa-sticker-formatter'),'toSoundSticker:',typeof Sticker?.prototype?.toSoundSticker);
 const sharp=require('sharp'),ffmpeg=require('ffmpeg-static'),pino=require('pino'),crypto=require('crypto');
 const FOOT='\n\nCreate by Ell_Sigma | v27.0',DATA='./data',AUTH='./auth_info';
 fs.mkdirSync(DATA,{recursive:true});
