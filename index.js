@@ -1,6 +1,8 @@
 'use strict';
 const fs=require('fs'),path=require('path'),os=require('os'),{spawn}=require('child_process');
-const {default:makeWASocket,DisconnectReason,useMultiFileAuthState,downloadMediaMessage,getAggregateVotesInPollMessage}=require('@whiskeysockets/baileys');
+const {default:makeWASocket,DisconnectReason,useMultiFileAuthState,downloadMediaMessage,getAggregateVotesInPollMessage,generateWAMessageFromContent,prepareWAMessageMedia,proto}=require('@whiskeysockets/baileys');
+const {Sticker,StickerTypes,patchBaileysProto}=require('wa-sticker-formatter');
+patchBaileysProto(proto);
 const sharp=require('sharp'),ffmpeg=require('ffmpeg-static'),pino=require('pino'),crypto=require('crypto');
 const FOOT='\n\nCreate by Ell_Sigma | v27.0',DATA='./data',AUTH='./auth_info',MAX=15*1024*1024;
 fs.mkdirSync(DATA,{recursive:true});
@@ -56,10 +58,13 @@ async function media(sock,m,jid){
   if(img){await sharp(input).rotate().resize(512,512,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).webp({quality:82}).toFile(st);
    await sock.sendMessage(jid,{sticker:fs.readFileSync(st),packname:'Ell_Sigma v27.0',author:'Create by Ell_Sigma'},{quoted:m});
   }else{
-   await ff(['-y','-i',input,'-t','6','-vf','fps=15,scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p','-an','-loop','0','-c:v','libwebp','-quality','70',st]);
-   await sock.sendMessage(jid,{sticker:fs.readFileSync(st),packname:'Ell_Sigma v27.0',author:'Create by Ell_Sigma'},{quoted:m});
-   const au=path.join(dir,'audio.mp3');await ff(['-y','-i',input,'-vn','-t','30','-c:a','libmp3lame','-b:a','96k',au]);
-   if(fs.existsSync(au)&&fs.statSync(au).size)await sock.sendMessage(jid,{audio:fs.readFileSync(au),mimetype:'audio/mpeg',ptt:true},{quoted:m});
+   const sound=await new Sticker(b,{pack:'Ell_Sigma v27.0',author:'Create by Ell_Sigma',type:StickerTypes.FULL,maxDuration:6,maxSize:950*1024,fps:15}).toSoundSticker();
+   const upload={upload:sock.waUploadToServer};
+   const {audioMessage}=await prepareWAMessageMedia({audio:sound.audio,mimetype:'audio/ogg; codecs=opus',ptt:false,seconds:sound.seconds},upload);
+   const {stickerMessage}=await prepareWAMessageMedia({sticker:sound.sticker,isAnimated:true,width:sound.width,height:sound.height},upload);
+   const content={audioStickerMessage:{message:{stickerMessage:{...stickerMessage,audioMessage:{...audioMessage,waveform:sound.waveform}}}}};
+   const outgoing=generateWAMessageFromContent(jid,content,{userJid:sock.user.id});
+   await sock.relayMessage(jid,outgoing.message,{messageId:outgoing.key.id});
   }
  }catch(e){console.error('[MEDIA]',e.message);await sock.sendMessage(jid,{text:reply('Gagal membuat stiker. Pastikan format didukung dan ukuran di bawah 15 MB.')},{quoted:m})}
  finally{fs.rmSync(dir,{recursive:true,force:true})}
@@ -104,7 +109,7 @@ async function handle(sock,m){
  if(group&&await media(sock,m,jid))return;
  if(group&&t){
   if(await gameCommand(sock,m,jid,sender,t))return;
-  if(t==='.menu'){await sock.sendMessage(jid,{text:reply('🤖 ELL_SIGMA WHATSAPP BOT v27.0\n\n🎮 GAME\n.game [nama]\nMengerti [Username]\n.gamestart\n.gamestatus\n.gameend\n\n🖼️ MEDIA\nKirim foto/video untuk auto-stiker. Video mengirim audio terpisah.\n\n📞 CALL\n.callgroup')},{quoted:m});return}
+  if(t==='.menu'){await sock.sendMessage(jid,{text:reply('🤖 ELL_SIGMA WHATSAPP BOT v27.0\n\n🎮 GAME\n.game [nama]\nMengerti [Username]\n.gamestart\n.gamestatus\n.gameend\n\n🖼️ MEDIA\nKirim foto untuk stiker biasa atau video untuk sound sticker (animasi + audio asli dalam satu stiker).\n\n📞 CALL\n.callgroup')},{quoted:m});return}
   if(t==='.callgroup'||t==='.call'){
    if(!allowed(sender+':call'))return;
    const meta=await sock.groupMetadata(jid),mentions=meta.participants.map(p=>p.id);
