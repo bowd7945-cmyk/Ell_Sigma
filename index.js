@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('fs'),path=require('path'),os=require('os'),{spawn}=require('child_process');
+const fs=require('fs'),path=require('path'),os=require('os'),{spawn}=require('child_process'),readline=require('readline/promises');
 const {default:makeWASocket,DisconnectReason,useMultiFileAuthState,downloadMediaMessage,getAggregateVotesInPollMessage,generateWAMessageFromContent,prepareWAMessageMedia,proto}=require('@whiskeysockets/baileys');
 const {Sticker,StickerTypes,patchBaileysProto}=require('wa-sticker-formatter');
 if (typeof patchBaileysProto === 'function') patchBaileysProto(proto);
@@ -119,7 +119,19 @@ async function handle(sock,m){
 }
 async function connect(){
  const {state,saveCreds}=await useMultiFileAuthState(AUTH);
- const sock=makeWASocket({auth:state,logger:pino({level:process.env.LOG_LEVEL||'silent'}),printQRInTerminal:true,browser:['Ell_Sigma','Chrome','1.0.0'],markOnlineOnConnect:false,syncFullHistory:false,getMessage:async key=>{for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(g.poll_message_id===key.id&&g.poll_creation_message)return g.poll_creation_message}catch{}}return undefined}});
+ const sock=makeWASocket({auth:state,logger:pino({level:process.env.LOG_LEVEL||'silent'}),browser:['Ell_Sigma','Chrome','1.0.0'],markOnlineOnConnect:false,syncFullHistory:false,getMessage:async key=>{for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(g.poll_message_id===key.id&&g.poll_creation_message)return g.poll_creation_message}catch{}}return undefined}});
+ if(!state.creds.registered){
+  const rl=readline.createInterface({input:process.stdin,output:process.stdout});
+  let phone='';
+  try{phone=(await rl.question('Masukkan nomor WhatsApp (contoh 62812xxxx): ')).replace(/\\D/g,'');}
+  finally{rl.close();}
+  if(!/^\\d{10,15}$/.test(phone))throw new Error('Nomor tidak valid. Gunakan kode negara, contoh 62812xxxx.');
+  const code=await sock.requestPairingCode(phone);
+  console.log('\\n================================');
+  console.log('KODE PAIRING ELL_SIGMA:',code);
+  console.log('Buka WhatsApp > Perangkat tertaut > Tautkan perangkat > Tautkan dengan nomor telepon.');
+  console.log('================================\\n');
+ }
  sock.ev.on('creds.update',saveCreds);
   sock.ev.on('messages.update', async (updates) => {
     for (const { key, update } of updates) {
