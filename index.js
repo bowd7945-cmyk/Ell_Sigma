@@ -10,7 +10,7 @@ const reply=t=>String(t)+FOOT, clean=j=>String(j||'').replace(/:\\d+@/,'@');
 const fileFor=j=>path.join(DATA,j.replace(/[^a-z0-9_-]/gi,'_')+'.json');
 const load=j=>{try{return JSON.parse(fs.readFileSync(fileFor(j),'utf8'))}catch{return null}};
 const save=(j,g)=>fs.writeFileSync(fileFor(j),JSON.stringify(g,null,2));
-const cool=new Map(),pollTimers=new Map(),activePolls=new Map();
+const cool=new Map(),pollTimers=new Map(),activePolls=new Map(),seenMessages=new Map();
 async function finishVoting(sock,jid,g){
  if(!g||g.status!=='voting'||g.poll_closed)return;
  g.poll_closed=true;g.status='between_rounds';
@@ -66,7 +66,7 @@ async function media(sock,m,jid){
    const outgoing=generateWAMessageFromContent(jid,content,{userJid:sock.user.id});
    await sock.relayMessage(jid,outgoing.message,{messageId:outgoing.key.id});
   }
- }catch(e){console.error('[MEDIA]',e.message);await sock.sendMessage(jid,{text:reply('Gagal membuat stiker. Pastikan media tidak rusak, format didukung, dan proses kompresi dapat diselesaikan.')},{quoted:m})}
+ }catch(e){console.error('[MEDIA ERROR]',e?.stack||e);const reason=String(e?.message||e||'Unknown error').slice(0,240);await sock.sendMessage(jid,{text:reply('Gagal membuat stiker. Detail error: '+reason)},{quoted:m})}
  finally{fs.rmSync(dir,{recursive:true,force:true})}
  return true;
 }
@@ -164,6 +164,7 @@ async function handle(sock,m){
   await sock.sendMessage(jid,{text:reply('👋 Selamat datang di Ell_Sigma.\nBot sederhana untuk stiker dan permainan grup.\n\nFITUR\n🎨 .ss — ubah foto/video menjadi stiker\n🎮 .games — daftar permainan\n📣 .callgroup — tag anggota grup\n\nKetik .games untuk melihat daftar permainan.')},{quoted:m});
   return;
  }
+ if(t==='.games'){await gameCommand(sock,m,jid,sender,t);return}
  if(group&&t){
   if(await gameCommand(sock,m,jid,sender,t))return;
   if(t==='.callgroup'||t==='.call'){
@@ -213,6 +214,6 @@ async function connect(){
     }
   });
  sock.ev.on('connection.update',u=>{if(u.connection==='open'){console.log('Ell_Sigma v27.0 connected');for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(g.status==='voting'&&!g.poll_closed){const jid=g.chat_jid;if(jid){if(g.poll_message_id)activePolls.set(String(g.poll_message_id),g);scheduleVotingEnd(sock,jid,g)}}}catch{}}}if(u.connection==='close'){const c=u.lastDisconnect?.error?.output?.statusCode;console.log('Connection closed:',c);if(c!==DisconnectReason.loggedOut)setTimeout(connect,3000);else console.log('Logged out: pair again to reconnect')}}); 
- sock.ev.on('messages.upsert',async({messages,type})=>{if(type&&type!=='notify')return;for(const m of messages||[]){try{if(!m?.key?.fromMe)console.log('[INCOMING]',type||'unknown',m?.key?.remoteJid||'unknown',Object.keys(unwrapMessage(m?.message)).join(','));await handle(sock,m)}catch(e){console.error('[MESSAGE]',e?.stack||e)}}});
+ sock.ev.on('messages.upsert',async({messages,type})=>{for(const m of messages||[]){try{const id=m?.key?.id;if(id){const now=Date.now(),last=seenMessages.get(id)||0;if(now-last<30000)continue;seenMessages.set(id,now);if(seenMessages.size>500)for(const [k,v] of seenMessages)if(now-v>60000)seenMessages.delete(k)}if(!m?.key?.fromMe)console.log('[INCOMING]',type||'unknown',m?.key?.remoteJid||'unknown',Object.keys(unwrapMessage(m?.message)).join(','));await handle(sock,m)}catch(e){console.error('[MESSAGE]',e?.stack||e)}}});
 }
 connect().catch(e=>{console.error(e);process.exit(1)});
