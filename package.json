@@ -1,0 +1,15 @@
+{
+  "name": "ell-sigma-whatsapp-bot",
+  "version": "27.0.0",
+  "private": true,
+  "description": "Ell_Sigma WhatsApp group games and media utility bot",
+  "main": "index.js",
+  "scripts": { "start": "node index.js", "check": "node --check index.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.18",
+    "ffmpeg-static": "^5.2.0",
+    "pino": "^9.6.0",
+    "sharp": "^0.33.5"
+  }
+}
