@@ -14,7 +14,7 @@ Node.js WhatsApp group bot powered by Baileys.
 - Poll state and deadline persistence so an active round can resume its countdown after a bot restart.
 - Game session persistence in `data/`.
 - Automatic image-to-static-WebP sticker conversion.
-- Video-to-animated-WebP sticker conversion plus separate MP3 voice-note output.
+- Video-to-native WhatsApp sound-sticker conversion: one animated WebP sticker with the video's original audio attached (audio is played by tapping the sound icon). Video duration is clipped to six seconds.
 - Media input size cap of 15 MB.
 - Five-second cooldown for call invitation command.
 - `.callgroup` mentions all group members and invites them to start a WhatsApp call.
@@ -22,12 +22,12 @@ Node.js WhatsApp group bot powered by Baileys.
 ## Known limitations — read before production use
 - Poll aggregation depends on WhatsApp/Baileys successfully delivering decrypted `messages.update` poll events. Test voting with several real group accounts before relying on the result. If WhatsApp does not deliver a decrypted update, that vote cannot be counted by the bot.
 - Baileys does not expose a supported public API to start WhatsApp group VoIP calls or create group call links. `.callgroup` is an invitation/mention only.
-- WhatsApp stickers cannot contain playable audio. Video audio is sent separately as a voice note.
-- Animated WebP conversion is clipped to six seconds. WhatsApp client compatibility may vary.
+- Sound stickers use WhatsApp's newer audio-sticker message format and community-maintained Baileys protobuf support. The wire format is reverse-engineered and may change; test on recipient Android and iOS versions before relying on it.
+- Sound sticker output is limited to about 950 KB for both media parts; video duration is clipped to six seconds. WhatsApp client compatibility may vary.
 - Test in a separate group before real use. This is an initial working scaffold, not a production-certified game platform.
 
 ## Requirements
-- Node.js 20+
+- Node.js 20.9+
 - npm
 - Internet connection and a WhatsApp account for device linking
 
