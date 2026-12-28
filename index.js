@@ -58,7 +58,7 @@ async function media(sock,m,jid){
   if(img){await sharp(input).rotate().resize(512,512,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).webp({quality:82}).toFile(st);
    await sock.sendMessage(jid,{sticker:fs.readFileSync(st),packname:'Ell_Sigma v27.0',author:'Create by Ell_Sigma'},{quoted:m});
   }else{
-   const sound=await new Sticker(b,{pack:'Ell_Sigma v27.0',author:'Create by Ell_Sigma',type:StickerTypes.FULL,maxDuration:10,maxSize:950*1024,fps:15}).toSoundSticker();
+   const sound=await new Sticker(b,{pack:'Ell_Sigma v27.0',author:'Create by Ell_Sigma',type:StickerTypes.FULL,maxDuration:30,maxSize:950*1024,fps:15}).toSoundSticker();
    const upload={upload:sock.waUploadToServer};
    const {audioMessage}=await prepareWAMessageMedia({audio:sound.audio,mimetype:'audio/ogg; codecs=opus',ptt:false,seconds:sound.seconds},upload);
    const {stickerMessage}=await prepareWAMessageMedia({sticker:sound.sticker,isAnimated:true,width:sound.width,height:sound.height},upload);
