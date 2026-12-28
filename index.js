@@ -107,9 +107,12 @@ async function handle(sock,m){
  const jid=m.key.remoteJid;if(!jid||m.key.fromMe)return;
  const group=jid.endsWith('@g.us'),sender=clean(m.key.participant||jid),t=textOf(m).trim();
  if(group&&await media(sock,m,jid))return;
+ if(t==='.menu'){
+  await sock.sendMessage(jid,{text:reply('🤖 ELL_SIGMA WHATSAPP BOT v27.0\n\n🎮 GAME (grup)\n.game [nama]\nMengerti [Username]\n.gamestart\n.gamestatus\n.gameend\n\n🖼️ MEDIA\nKirim foto untuk stiker biasa atau video untuk sound sticker (animasi + audio asli dalam satu stiker).\n\n📞 CALL (grup)\n.callgroup')},{quoted:m});
+  return;
+ }
  if(group&&t){
   if(await gameCommand(sock,m,jid,sender,t))return;
-  if(t==='.menu'){await sock.sendMessage(jid,{text:reply('🤖 ELL_SIGMA WHATSAPP BOT v27.0\n\n🎮 GAME\n.game [nama]\nMengerti [Username]\n.gamestart\n.gamestatus\n.gameend\n\n🖼️ MEDIA\nKirim foto untuk stiker biasa atau video untuk sound sticker (animasi + audio asli dalam satu stiker).\n\n📞 CALL\n.callgroup')},{quoted:m});return}
   if(t==='.callgroup'||t==='.call'){
    if(!allowed(sender+':call'))return;
    const meta=await sock.groupMetadata(jid),mentions=meta.participants.map(p=>p.id);
