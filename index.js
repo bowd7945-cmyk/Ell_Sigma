@@ -4,7 +4,7 @@ const {default:makeWASocket,DisconnectReason,useMultiFileAuthState,downloadMedia
 const {Sticker,StickerTypes,patchBaileysProto}=require('wa-sticker-formatter');
 if (typeof patchBaileysProto === 'function') patchBaileysProto(proto);
 const sharp=require('sharp'),ffmpeg=require('ffmpeg-static'),pino=require('pino'),crypto=require('crypto');
-const FOOT='\n\nCreate by Ell_Sigma | v27.0',DATA='./data',AUTH='./auth_info',MAX=15*1024*1024;
+const FOOT='\n\nCreate by Ell_Sigma | v27.0',DATA='./data',AUTH='./auth_info';
 fs.mkdirSync(DATA,{recursive:true});
 const reply=t=>String(t)+FOOT, clean=j=>String(j||'').replace(/:\\d+@/,'@');
 const fileFor=j=>path.join(DATA,j.replace(/[^a-z0-9_-]/gi,'_')+'.json');
@@ -55,7 +55,7 @@ async function media(sock,m,jid){
   const b=await downloadMediaMessage(m,'buffer',{}, {logger:pino({level:'silent'})});
   if(!b||b.length>MAX)throw Error('Media melebihi 15 MB atau kosong');
   const input=path.join(dir,'input'),st=path.join(dir,'sticker.webp');fs.writeFileSync(input,b);
-  if(img){await sharp(input).rotate().resize(512,512,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).webp({quality:82}).toFile(st);
+  if(img){await sharp(input).rotate().resize(512,512,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).webp({quality:68,effort:6,smartSubsample:true}).toFile(st);
    await sock.sendMessage(jid,{sticker:fs.readFileSync(st),packname:'Ell_Sigma v27.0',author:'Create by Ell_Sigma'},{quoted:m});
   }else{
    const sound=await new Sticker(b,{pack:'Ell_Sigma v27.0',author:'Create by Ell_Sigma',type:StickerTypes.FULL,maxDuration:30,maxSize:950*1024,fps:15}).toSoundSticker();
@@ -66,7 +66,7 @@ async function media(sock,m,jid){
    const outgoing=generateWAMessageFromContent(jid,content,{userJid:sock.user.id});
    await sock.relayMessage(jid,outgoing.message,{messageId:outgoing.key.id});
   }
- }catch(e){console.error('[MEDIA]',e.message);await sock.sendMessage(jid,{text:reply('Gagal membuat stiker. Pastikan format didukung dan ukuran di bawah 15 MB.')},{quoted:m})}
+ }catch(e){console.error('[MEDIA]',e.message);await sock.sendMessage(jid,{text:reply('Gagal membuat stiker. Pastikan media tidak rusak, format didukung, dan proses kompresi dapat diselesaikan.')},{quoted:m})}
  finally{fs.rmSync(dir,{recursive:true,force:true})}
  return true;
 }
