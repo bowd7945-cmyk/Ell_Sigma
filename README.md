@@ -14,7 +14,7 @@ Node.js WhatsApp group bot powered by Baileys.
 - Poll state and deadline persistence so an active round can resume its countdown after a bot restart.
 - Game session persistence in `data/`.
 - Automatic image-to-static-WebP sticker conversion.
-- Video-to-native WhatsApp sound-sticker conversion: one animated WebP sticker with the video's original audio attached (audio is played by tapping the sound icon). Video duration is clipped to ten seconds.
+- Video-to-native WhatsApp sound-sticker conversion: one animated WebP sticker with the video's original audio attached (audio is played by tapping the sound icon). Video duration is clipped to thirty seconds.
 - Media input size cap of 15 MB.
 - Five-second cooldown for call invitation command.
 - `.callgroup` mentions all group members and invites them to start a WhatsApp call.
@@ -23,7 +23,7 @@ Node.js WhatsApp group bot powered by Baileys.
 - Poll aggregation depends on WhatsApp/Baileys successfully delivering decrypted `messages.update` poll events. Test voting with several real group accounts before relying on the result. If WhatsApp does not deliver a decrypted update, that vote cannot be counted by the bot.
 - Baileys does not expose a supported public API to start WhatsApp group VoIP calls or create group call links. `.callgroup` is an invitation/mention only.
 - Sound stickers use WhatsApp's newer audio-sticker message format and community-maintained Baileys protobuf support. The wire format is reverse-engineered and may change; test on recipient Android and iOS versions before relying on it.
-- The animated WebP is capped at approximately 950 KB and clipped to ten seconds. Audio is encoded as Ogg Opus. Baileys documentation currently warns that sound stickers may not be accepted for bot senders, so this custom relay implementation is experimental and must be tested with real recipient devices.
+- The animated WebP is capped at approximately 950 KB and clipped to thirty seconds. Audio is encoded as Ogg Opus. Baileys documentation currently warns that sound stickers may not be accepted for bot senders, so this custom relay implementation is experimental and must be tested with real recipient devices.
 - Test in a separate group before real use. This is an initial working scaffold, not a production-certified game platform.
 
 ## Requirements
