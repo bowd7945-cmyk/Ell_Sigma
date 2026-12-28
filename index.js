@@ -63,7 +63,9 @@ async function media(sock,m,jid){
    const normalized=path.join(dir,'normalized.mp4');
    await ff(['-y','-i',input,'-t','30','-map','0:v:0','-map','0:a:0?','-vf','fps=15,scale=512:512:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=black','-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-ac','1','-ar','48000','-movflags','+faststart',normalized]);
    const normalizedBuffer=fs.readFileSync(normalized);
-   const sound=await new Sticker(normalizedBuffer,{pack:'Ell_Sigma v27.0',author:'Create by Ell_Sigma',type:StickerTypes.FULL,maxDuration:30,maxSize:950*1024,fps:15}).toSoundSticker();
+   const stickerJob=new Sticker(normalizedBuffer,{pack:'Ell_Sigma v27.0',author:'Create by Ell_Sigma',type:StickerTypes.FULL,maxDuration:30,maxSize:950*1024,fps:15});
+   if(typeof stickerJob.toSoundSticker!=='function')throw Error('Library wa-sticker-formatter belum versi 5.0.0. Jalankan npm install lalu restart bot.');
+   const sound=await stickerJob.toSoundSticker();
    const upload={upload:sock.waUploadToServer};
    const {audioMessage}=await prepareWAMessageMedia({audio:sound.audio,mimetype:'audio/ogg; codecs=opus',ptt:false,seconds:sound.seconds},upload);
    const {stickerMessage}=await prepareWAMessageMedia({sticker:sound.sticker,isAnimated:true,width:sound.width,height:sound.height},upload);
