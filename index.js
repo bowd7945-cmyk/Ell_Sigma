@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path'),os=require('os'),{spawn}=require('child_process');
 const {default:makeWASocket,DisconnectReason,useMultiFileAuthState,downloadMediaMessage,getAggregateVotesInPollMessage,generateWAMessageFromContent,prepareWAMessageMedia,proto}=require('@whiskeysockets/baileys');
 const {Sticker,StickerTypes,patchBaileysProto}=require('wa-sticker-formatter');
-patchBaileysProto(proto);
+if (typeof patchBaileysProto === 'function') patchBaileysProto(proto);
 const sharp=require('sharp'),ffmpeg=require('ffmpeg-static'),pino=require('pino'),crypto=require('crypto');
 const FOOT='\n\nCreate by Ell_Sigma | v27.0',DATA='./data',AUTH='./auth_info',MAX=15*1024*1024;
 fs.mkdirSync(DATA,{recursive:true});
