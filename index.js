@@ -86,7 +86,7 @@ async function gameCommand(sock,m,jid,sender,t){
   if(sender!==g.creator){await sock.sendMessage(jid,{text:reply('Hanya host yang dapat memulai.')});return true}
   const players=Object.entries(g.players).filter(([id])=>!g.eliminated_players.includes(id));
   if(g.round===0&&players.length<4){await sock.sendMessage(jid,{text:reply('Minimal 4 pemain harus mendaftar untuk memulai game.')});return true}
-  if(g.round>0&&players.length<2){g.status='ended';save(jid,g);const winner=players[0]?.[1]?.username||'Belum ada';await sock.sendMessage(jid,{text:reply('🏆 GAME SELESAI!\\nPemenang: '+winner)});return true}
+  if(g.round>0&&players.length<2){g.status='ended';save(jid,g);const winner=players[0]?.[1]?.username||'Belum ada';await sock.sendMessage(jid,{text:reply('🏆 GAME SELESAI!\nPemenang: '+winner)});return true}
   if(players.some(([,p])=>!p.confirmed)){await sock.sendMessage(jid,{text:reply('Semua pemain wajib konfirmasi.')});return true}
   g.status='voting';g.round++;g.poll_updates=[];g.poll_closed=false;g.poll_deadline=Date.now()+60000;
   const poll=await sock.sendMessage(jid,{poll:{name:'🗳️ VOTING RONDE '+g.round+' — '+g.game,values:players.map(([,p])=>p.username),selectableCount:1}});
