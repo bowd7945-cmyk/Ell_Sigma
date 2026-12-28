@@ -9,6 +9,9 @@ Node.js WhatsApp group bot powered by Baileys.
 - Game session creation with `.game [name]`.
 - Required `Mengerti [Username]` registration, alphabetic username validation, duplicate-name prevention, and a four-player minimum.
 - Native WhatsApp poll generation using registered player usernames.
+- Poll vote decryption/aggregation through Baileys `messages.update` and the original poll message store.
+- Automatic 60-second voting window, vote tally, highest-vote elimination, tie handling (no elimination), and exclusion of eliminated players from later rounds.
+- Poll state and deadline persistence so an active round can resume its countdown after a bot restart.
 - Game session persistence in `data/`.
 - Automatic image-to-static-WebP sticker conversion.
 - Video-to-animated-WebP sticker conversion plus separate MP3 voice-note output.
@@ -17,7 +20,7 @@ Node.js WhatsApp group bot powered by Baileys.
 - `.callgroup` mentions all group members and invites them to start a WhatsApp call.
 
 ## Known limitations — read before production use
-- Poll creation works, but automatic poll vote aggregation and player elimination are **not implemented yet**. The bot explicitly tells the group that the host must verify poll results. Eliminated-player storage exists but is not yet connected to an automated vote tally.
+- Poll aggregation depends on WhatsApp/Baileys successfully delivering decrypted `messages.update` poll events. Test voting with several real group accounts before relying on the result. If WhatsApp does not deliver a decrypted update, that vote cannot be counted by the bot.
 - Baileys does not expose a supported public API to start WhatsApp group VoIP calls or create group call links. `.callgroup` is an invitation/mention only.
 - WhatsApp stickers cannot contain playable audio. Video audio is sent separately as a voice note.
 - Animated WebP conversion is clipped to six seconds. WhatsApp client compatibility may vary.
@@ -42,7 +45,7 @@ Scan the terminal QR using WhatsApp > Linked devices. Keep `auth_info/` persiste
 | `.menu` | Show the menu |
 | `.game [name]` | Create a game session |
 | `Mengerti [Username]` | Register and confirm |
-| `.gamestart` | Start the poll (session creator only) |
+| `.gamestart` | Start a 60-second poll (session creator only); next round can start after the previous round closes |
 | `.gamestatus` | Show session status |
 | `.gameend` | End the session (session creator only) |
 | `.callgroup` / `.call` | Mention members with a call invitation |
