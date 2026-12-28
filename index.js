@@ -41,11 +41,12 @@ function scheduleVotingEnd(sock,jid,g){
  pollTimers.set(jid,setTimeout(()=>finishVoting(sock,jid,g).catch(e=>console.error('[POLL FINISH]',e)),delay));
 }
 function allowed(id){const n=Date.now();if(n-(cool.get(id)||0)<5000)return false;cool.set(id,n);return true}
-function textOf(m){const x=m.message||{};return x.conversation||x.extendedTextMessage?.text||x.imageMessage?.caption||x.videoMessage?.caption||''}
+function unwrapMessage(message){let x=message||{};for(let i=0;i<5;i++){const next=x.ephemeralMessage?.message||x.viewOnceMessage?.message||x.viewOnceMessageV2?.message||x.viewOnceMessageV2Extension?.message||x.documentWithCaptionMessage?.message;if(!next)break;x=next}return x}
+function textOf(m){const x=unwrapMessage(m.message);return x.conversation||x.extendedTextMessage?.text||x.imageMessage?.caption||x.videoMessage?.caption||x.documentMessage?.caption||''}
 function validName(n){return /[A-Za-zÀ-ÖØ-öø-ÿ]/u.test(n)&&/^[\p{L}\p{N}_ -]{2,20}$/u.test(n)}
 function ff(args){return new Promise((ok,no)=>{const p=spawn(ffmpeg,args),err=[];p.stderr.on('data',d=>err.push(d));p.on('error',no);p.on('close',c=>c===0?ok():no(Error(Buffer.concat(err).toString().slice(-600))))})}
 async function media(sock,m,jid){
- const x=m.message||{},a=x.imageMessage||x.videoMessage||x.documentMessage;
+ const x=unwrapMessage(m.message),a=x.imageMessage||x.videoMessage||x.documentMessage;
  if(!a)return false;
  const mime=a.mimetype||'',img=mime.startsWith('image/')&&!mime.includes('gif'),vid=mime.startsWith('video/')||mime==='image/gif'||!!x.videoMessage;
  if(!img&&!vid)return false;
@@ -212,6 +213,6 @@ async function connect(){
     }
   });
  sock.ev.on('connection.update',u=>{if(u.connection==='open'){console.log('Ell_Sigma v27.0 connected');for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(g.status==='voting'&&!g.poll_closed){const jid=g.chat_jid;if(jid){if(g.poll_message_id)activePolls.set(String(g.poll_message_id),g);scheduleVotingEnd(sock,jid,g)}}}catch{}}}if(u.connection==='close'){const c=u.lastDisconnect?.error?.output?.statusCode;console.log('Connection closed:',c);if(c!==DisconnectReason.loggedOut)setTimeout(connect,3000);else console.log('Logged out: pair again to reconnect')}}); 
- sock.ev.on('messages.upsert',async({messages,type})=>{if(type!=='notify')return;for(const m of messages){try{await handle(sock,m)}catch(e){console.error('[MESSAGE]',e)}}});
+ sock.ev.on('messages.upsert',async({messages,type})=>{if(type&&type!=='notify')return;for(const m of messages||[]){try{if(!m?.key?.fromMe)console.log('[INCOMING]',type||'unknown',m?.key?.remoteJid||'unknown',Object.keys(unwrapMessage(m?.message)).join(','));await handle(sock,m)}catch(e){console.error('[MESSAGE]',e?.stack||e)}}});
 }
 connect().catch(e=>{console.error(e);process.exit(1)});
