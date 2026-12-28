@@ -5,9 +5,8 @@
   "description": "Ell_Sigma WhatsApp group games and media utility bot",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "check": "node --check index.js",
-    "prestart": "npm install --no-audit --no-fund"
+    "start": "npm install --package-lock=false --no-save --no-audit --no-fund wa-sticker-formatter@5.0.0 && node index.js",
+    "check": "node --check index.js"
   },
   "engines": {
     "node": ">=20.9.0"
