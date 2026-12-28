@@ -123,14 +123,14 @@ async function connect(){
  if(!state.creds.registered){
   const rl=readline.createInterface({input:process.stdin,output:process.stdout});
   let phone='';
-  try{phone=(await rl.question('Masukkan nomor WhatsApp (contoh 62812xxxx): ')).replace(/\\D/g,'');}
+  try{phone=(await rl.question('Masukkan nomor WhatsApp (contoh 62812xxxx): ')).replace(/\D/g,'');}
   finally{rl.close();}
-  if(!/^\\d{10,15}$/.test(phone))throw new Error('Nomor tidak valid. Gunakan kode negara, contoh 62812xxxx.');
+  if(!/^\d{10,15}$/.test(phone))throw new Error('Nomor tidak valid. Gunakan kode negara, contoh 62812xxxx.');
   const code=await sock.requestPairingCode(phone);
-  console.log('\\n================================');
+  console.log('\n================================');
   console.log('KODE PAIRING ELL_SIGMA:',code);
   console.log('Buka WhatsApp > Perangkat tertaut > Tautkan perangkat > Tautkan dengan nomor telepon.');
-  console.log('================================\\n');
+  console.log('================================\n');
  }
  sock.ev.on('creds.update',saveCreds);
   sock.ev.on('messages.update', async (updates) => {
