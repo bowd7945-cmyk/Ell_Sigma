@@ -110,6 +110,14 @@ async function gameCommand(sock,m,jid,sender,t){
  }
  if(t==='.gamestart'){
   if(sender!==g.creator){await send('Hanya host yang bisa memulai.');return true}
+  if(g.status==='between_rounds'&&g.game==='tebakpelaku'){
+   const alive=Object.entries(g.players).filter(([id])=>!g.eliminated_players.includes(id));
+   if(alive.length<=1){g.status='ended';save(jid,g);await send('🏆 GAME SELESAI!\nPemenang: '+(alive[0]?.[1]?.username||'Tidak ada'));return true}
+   g.status='voting';g.round++;g.poll_updates=[];g.poll_closed=false;g.poll_deadline=Date.now()+60000;
+   const poll=await sock.sendMessage(jid,{poll:{name:'🗳️ VOTING RONDE '+g.round+' — TEBAK PELAKU',values:alive.map(([,p])=>p.username),selectableCount:1}});
+   g.poll_message_id=poll.key.id;g.poll_participants=alive.map(([id])=>id);g.poll_creation_message=poll.message;activePolls.set(String(poll.key.id),g);save(jid,g);scheduleVotingEnd(sock,jid,g);
+   await send('Voting ronde '+g.round+' dibuka 60 detik. Pemain yang sudah tereliminasi tidak ikut polling.');return true;
+  }
   if(g.status!=='naming'){await send('Tutup pendaftaran dan lengkapi nama peserta terlebih dahulu.');return true}
   const players=Object.entries(g.players);if(players.length<GAME_RULES[g.game][1]){await send('Pemain belum cukup.');return true}
   if(players.some(([,p])=>!p.username)){await send('Belum semua peserta mengisi nama.');return true}
