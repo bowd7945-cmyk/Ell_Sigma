@@ -23,7 +23,7 @@ Node.js WhatsApp group bot powered by Baileys.
 - Poll aggregation depends on WhatsApp/Baileys successfully delivering decrypted `messages.update` poll events. Test voting with several real group accounts before relying on the result. If WhatsApp does not deliver a decrypted update, that vote cannot be counted by the bot.
 - Baileys does not expose a supported public API to start WhatsApp group VoIP calls or create group call links. `.callgroup` is an invitation/mention only.
 - Sound stickers use WhatsApp's newer audio-sticker message format and community-maintained Baileys protobuf support. The wire format is reverse-engineered and may change; test on recipient Android and iOS versions before relying on it.
-- Sound sticker output is limited to about 950 KB for both media parts; video duration is clipped to six seconds. WhatsApp client compatibility may vary.
+- The animated WebP is capped at approximately 950 KB and clipped to six seconds. Audio is encoded as Ogg Opus. Baileys documentation currently warns that sound stickers may not be accepted for bot senders, so this custom relay implementation is experimental and must be tested with real recipient devices.
 - Test in a separate group before real use. This is an initial working scaffold, not a production-certified game platform.
 
 ## Requirements
