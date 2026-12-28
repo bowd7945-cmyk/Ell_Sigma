@@ -161,7 +161,7 @@ async function handle(sock,m){
   return;
  }
  if(t==='.menu'){
-  await sock.sendMessage(jid,{text:reply('👋 Selamat datang di Ell_Sigma.\nBot sederhana untuk stiker dan permainan grup.\n\nFITUR\n🎨 .ss — ubah foto/video menjadi stiker\n🎮 .games — daftar permainan\n📣 .callgroup — tag anggota grup\n\nMULTIPLAYER\n.game [game] [solo|duo|tim] — buat sesi\nMENGERTI — ikut pendaftaran\n.gamelock — tutup pendaftaran (host)\n.nama [nama] — isi nama peserta\n.gamestart — mulai permainan (host)\n.gamestatus — lihat status sesi\n.gameend — akhiri sesi (host)\n.jawab [jawaban] — jawab quiz/tebak kata\n.kata [kata] — sambung kata\n\nContoh: .game quiz duo\nKetik .games untuk melihat pilihan game.')},{quoted:m});
+  await sock.sendMessage(jid,{text:reply('👋 Selamat datang di Ell_Sigma.\nBot sederhana untuk stiker dan permainan grup.\n\nFITUR\n🎨 .ss — ubah foto/video menjadi stiker\n🎮 .games — daftar permainan\n📣 .callgroup — tag anggota grup\n\nKetik .games untuk melihat daftar permainan.')},{quoted:m});
   return;
  }
  if(group&&t){
