@@ -70,37 +70,77 @@ async function media(sock,m,jid){
  finally{fs.rmSync(dir,{recursive:true,force:true})}
  return true;
 }
+const GAME_RULES={tebakpelaku:["TEBAK PELAKU",4,"Diskusi lalu voting nama pemain. Suara terbanyak tereliminasi."],quiz:["QUIZ CEPAT",2,"Bot memberi pertanyaan. Jawab dengan .jawab [jawaban]. Jawaban benar mendapat poin."],tebakkata:["TEBAK KATA",2,"Bot memberi teka-teki. Jawab dengan .jawab [jawaban]."],sambungkata:["SAMBUNG KATA",2,"Bergiliran mengetik .kata [kata]. Kata baru dimulai dari huruf terakhir kata sebelumnya."]};
+const QUIZ=[["Planet terbesar di tata surya?","jupiter"],["Hewan darat tercepat?","cheetah"],["Samudra terluas?","pasifik"],["Ibukota Jepang?","tokyo"],["12 x 8 = ?","96"],["Benua terbesar?","asia"],["Alat pengukur suhu?","termometer"]];
+const RIDDLES=[["Aku punya jarum tetapi tidak bisa menjahit. Aku menunjukkan waktu.","jam"],["Aku punya halaman dan berisi cerita.","buku"],["Aku punya gigi tetapi tidak bisa makan. Aku merapikan rambut.","sisir"],["Aku punya kaki tetapi tidak bisa berjalan. Kamu duduk di atasku.","kursi"],["Aku muncul malam hari di langit.","bulan"]];
+function assignTeams(g){const ids=Object.keys(g.players).sort(()=>Math.random()-.5);ids.forEach((id,i)=>{g.players[id].team=g.mode==='solo'?'Pemain '+(i+1):g.mode==='duo'?'Duo '+(Math.floor(i/2)+1):'Tim '+(i%2+1)})}
+function sendQuestion(sock,jid,g){const item=g.game==='quiz'?QUIZ[g.questionIndex%QUIZ.length]:RIDDLES[g.questionIndex%RIDDLES.length];sock.sendMessage(jid,{text:reply((g.game==='quiz'?'❓ QUIZ':'🧩 TEBAK KATA')+' — RONDE '+g.round+'/5\n\n'+item[0]+'\n\nJawab: .jawab [jawaban]')})}
 async function gameCommand(sock,m,jid,sender,t){
- let g=load(jid);
- if(/^\.game(?:\s|$)/i.test(t)){
-  if(g&&g.status!=='ended'){await sock.sendMessage(jid,{text:reply('Masih ada sesi game aktif. Gunakan .gameend.')});return true}
-  g={chat_jid:jid,session_id:crypto.randomUUID(),game:t.split(/\s+/).slice(1).join(' ')||'Tebak Pelaku',creator:sender,status:'registering',players:{},eliminated_players:[],round:0};
-  save(jid,g);
-  await sock.sendMessage(jid,{text:reply('🎮 PANDUAN GAME: '+g.game+'\nMode: Multiplayer (minimal 4 pemain)\n\n1. Diskusikan siapa pelaku.\n2. Saat voting, pilih nama pada polling resmi bot.\n3. Suara terbanyak tereliminasi.\n\nDaftar: ketik Mengerti [Username]\nContoh: Mengerti Budi\nUsername wajib mengandung huruf dan unik. Game dimulai setelah semua peserta mengonfirmasi.\nHost: .gamestart')});return true;
+ let g=load(jid);const send=s=>sock.sendMessage(jid,{text:reply(s)},{quoted:m});
+ if(t==='.games'){await send('🎮 DAFTAR GAME ELL_SIGMA\n\n• tebakpelaku — diskusi & voting eliminasi\n• quiz — adu cepat menjawab pertanyaan\n• tebakkata — pecahkan teka-teki\n• sambungkata — sambung kata bergiliran\n\nMODE:\n• solo — semua bermain sendiri\n• duo — berpasangan acak\n• tim — dibagi menjadi 2 tim\n\nContoh: .game quiz duo');return true}
+ const mt=t.match(/^\.game\s+([a-z]+)(?:\s+(solo|duo|tim))?$/i);
+ if(mt){
+  if(g&&g.status!=='ended'){await send('Masih ada game aktif. Host bisa mengakhiri dengan .gameend.');return true}
+  const game=mt[1].toLowerCase(),mode=(mt[2]||'solo').toLowerCase(),info=GAME_RULES[game];
+  if(!info){await send('Game tidak ditemukan. Ketik .games untuk daftar game.');return true}
+  g={chat_jid:jid,session_id:crypto.randomUUID(),game,mode,creator:sender,status:'registering',players:{},eliminated_players:[],round:0,questionIndex:0,lastWord:''};save(jid,g);
+  await send('🎮 PENDAFTARAN DIBUKA!\n\nGame: '+info[0]+'\nMode: '+mode.toUpperCase()+'\nMinimal: '+info[1]+' pemain\n\nCARA MAIN:\n'+info[2]+'\n\nALUR:\n1. Semua calon peserta ketik MENGERTI.\n2. Setelah semua siap, host ketik .gamelock.\n3. Bot meminta semua peserta mengisi nama dengan .nama [nama].\n4. Setelah semua nama lengkap, host ketik .gamestart.\n\nContoh: .nama Rafael');
+  return true;
  }
  if(!g)return false;
- if(/^Mengerti\s+/i.test(t)){
-  if(g.status!=='registering')return true;
-  const name=t.replace(/^Mengerti\s+/i,'').trim();
-  if(!validName(name)){await sock.sendMessage(jid,{text:reply('Maaf, username tidak boleh berupa angka saja. Silakan daftar ulang dengan nama yang mengandung huruf. Contoh: Mengerti Budi')},{quoted:m});return true}
-  if(Object.entries(g.players).some(([id,p])=>id!==sender&&p.username.toLowerCase()===name.toLowerCase())){await sock.sendMessage(jid,{text:reply('Username sudah digunakan. Pilih nama lain.')},{quoted:m});return true}
-  g.players[sender]={username:name,confirmed:true};save(jid,g);
-  await sock.sendMessage(jid,{text:reply('✅ '+name+' terdaftar. Total pemain: '+Object.keys(g.players).length)},{quoted:m});return true;
+ if(t.toUpperCase()==='MENGERTI'){
+  if(g.status!=='registering'){await send('Pendaftaran belum dibuka atau sudah ditutup.');return true}
+  if(g.players[sender]){await send('Kamu sudah masuk daftar peserta.');return true}
+  g.players[sender]={ready:true,username:null,score:0};save(jid,g);await send('✅ Kamu masuk daftar peserta ('+Object.keys(g.players).length+'). Tunggu host mengetik .gamelock. Jangan isi nama dulu.');return true;
+ }
+ if(t==='.gamelock'){
+  if(sender!==g.creator){await send('Hanya host yang bisa menutup pendaftaran.');return true}
+  if(g.status!=='registering'){await send('Pendaftaran tidak sedang dibuka.');return true}
+  if(Object.keys(g.players).length<GAME_RULES[g.game][1]){await send('Pemain belum cukup. Minimal '+GAME_RULES[g.game][1]+' orang.');return true}
+  g.status='naming';save(jid,g);await send('🔒 PENDAFTARAN DITUTUP!\n\nSemua peserta yang mengetik MENGERTI sekarang isi nama:\n.nama NamaKamu\n\nContoh: .nama Rafael\nNama harus unik. Setelah semua nama masuk, host ketik .gamestart.');return true;
+ }
+ if(/^\.nama\s+/i.test(t)){
+  if(g.status!=='naming'){await send('Bot belum meminta nama. Tunggu host menutup pendaftaran.');return true}
+  if(!g.players[sender]){await send('Kamu belum terdaftar. Ketik MENGERTI saat pendaftaran dibuka.');return true}
+  const name=t.replace(/^\.nama\s+/i,'').trim();
+  if(!validName(name)){await send('Nama harus 2–20 karakter dan mengandung huruf. Contoh: .nama Rafael');return true}
+  if(Object.entries(g.players).some(([id,p])=>id!==sender&&p.username?.toLowerCase()===name.toLowerCase())){await send('Nama sudah dipakai. Pilih nama lain.');return true}
+  g.players[sender].username=name;save(jid,g);const done=Object.values(g.players).filter(p=>p.username).length,total=Object.keys(g.players).length;
+  await send('✅ Nama tersimpan: '+name+' ('+done+'/'+total+').');if(done===total)await sock.sendMessage(jid,{text:reply('🎉 Semua nama sudah lengkap! Host bisa mengetik .gamestart.')});return true;
  }
  if(t==='.gamestart'){
-  if(sender!==g.creator){await sock.sendMessage(jid,{text:reply('Hanya host yang dapat memulai.')});return true}
-  const players=Object.entries(g.players).filter(([id])=>!g.eliminated_players.includes(id));
-  if(g.round===0&&players.length<4){await sock.sendMessage(jid,{text:reply('Minimal 4 pemain harus mendaftar untuk memulai game.')});return true}
-  if(g.round>0&&players.length<2){g.status='ended';save(jid,g);const winner=players[0]?.[1]?.username||'Belum ada';await sock.sendMessage(jid,{text:reply('🏆 GAME SELESAI!\nPemenang: '+winner)});return true}
-  if(players.some(([,p])=>!p.confirmed)){await sock.sendMessage(jid,{text:reply('Semua pemain wajib konfirmasi.')});return true}
-  g.status='voting';g.round++;g.poll_updates=[];g.poll_closed=false;g.poll_deadline=Date.now()+60000;
-  const poll=await sock.sendMessage(jid,{poll:{name:'🗳️ VOTING RONDE '+g.round+' — '+g.game,values:players.map(([,p])=>p.username),selectableCount:1}});
-  g.poll_message_id=poll.key.id;g.poll_session_id=g.session_id;g.poll_participants=players.map(([id])=>id);g.poll_creation_message=poll.message;activePolls.set(String(poll.key.id),g);save(jid,g);
-  scheduleVotingEnd(sock,jid,g);
-  await sock.sendMessage(jid,{text:reply('🗳️ Polling resmi aktif selama 60 detik. Suara akan direkap otomatis dan pemain dengan suara terbanyak akan dieliminasi. Jika seri, tidak ada eliminasi.')});return true;
+  if(sender!==g.creator){await send('Hanya host yang bisa memulai.');return true}
+  if(g.status!=='naming'){await send('Tutup pendaftaran dan lengkapi nama peserta terlebih dahulu.');return true}
+  const players=Object.entries(g.players);if(players.length<GAME_RULES[g.game][1]){await send('Pemain belum cukup.');return true}
+  if(players.some(([,p])=>!p.username)){await send('Belum semua peserta mengisi nama.');return true}
+  assignTeams(g);g.status='playing';g.round=0;save(jid,g);
+  const roster=Object.values(g.players).map(p=>'• '+p.username+' — '+p.team).join('\n');
+  await sock.sendMessage(jid,{text:reply('🚀 GAME DIMULAI!\n'+GAME_RULES[g.game][0]+' | MODE '+g.mode.toUpperCase()+'\n\nPEMBAGIAN PEMAIN:\n'+roster)});
+  if(g.game==='tebakpelaku'){
+   g.status='voting';g.round=1;g.poll_updates=[];g.poll_closed=false;g.poll_deadline=Date.now()+60000;
+   const poll=await sock.sendMessage(jid,{poll:{name:'🗳️ VOTING RONDE 1 — TEBAK PELAKU',values:players.map(([,p])=>p.username),selectableCount:1}});
+   g.poll_message_id=poll.key.id;g.poll_participants=players.map(([id])=>id);g.poll_creation_message=poll.message;activePolls.set(String(poll.key.id),g);save(jid,g);scheduleVotingEnd(sock,jid,g);await sock.sendMessage(jid,{text:reply('Voting dibuka 60 detik. Suara terbanyak tereliminasi.')});
+  }else if(g.game==='quiz'||g.game==='tebakkata'){g.round=1;g.questionIndex=0;save(jid,g);sendQuestion(sock,jid,g)}
+  else{g.turnOrder=players.map(([id])=>id);g.turnIndex=0;g.lastWord='';save(jid,g);await sock.sendMessage(jid,{text:reply('🔤 SAMBUNG KATA DIMULAI!\nGiliran pertama: '+g.players[g.turnOrder[0]].username+'\nKetik .kata [kata]. Kata berikutnya harus dimulai dengan huruf terakhir kata sebelumnya.')})}
+  return true;
  }
- if(t==='.gamestatus'){await sock.sendMessage(jid,{text:reply('Game: '+g.game+'\nStatus: '+g.status+'\nPeserta: '+Object.keys(g.players).length+'\nTereliminasi: '+g.eliminated_players.length)});return true}
- if(t==='.gameend'&&sender===g.creator){g.status='ended';g.poll_closed=true;const timer=pollTimers.get(jid);if(timer)clearTimeout(timer);pollTimers.delete(jid);save(jid,g);await sock.sendMessage(jid,{text:reply('Sesi game diakhiri.')});return true}
+ if(g.status==='playing'&&/^\.jawab\s+/i.test(t)&&(g.game==='quiz'||g.game==='tebakkata')){
+  const p=g.players[sender];if(!p){await send('Hanya peserta terdaftar yang boleh menjawab.');return true}
+  const item=g.game==='quiz'?QUIZ[g.questionIndex%QUIZ.length]:RIDDLES[g.questionIndex%RIDDLES.length];
+  if(t.replace(/^\.jawab\s+/i,'').trim().toLowerCase()!==item[1]){await send('❌ Belum tepat. Coba lagi!');return true}
+  p.score=(p.score||0)+1;g.questionIndex++;g.round++;save(jid,g);await send('✅ Benar, '+p.username+'! +1 poin untuk '+p.team+'.');
+  if(g.round>5){g.status='ended';save(jid,g);const teams=[...new Set(Object.values(g.players).map(p=>p.team))].map(team=>({team,score:Object.values(g.players).filter(p=>p.team===team).reduce((n,p)=>n+(p.score||0),0)})).sort((x,y)=>y.score-x.score);await sock.sendMessage(jid,{text:reply('🏆 GAME SELESAI!\n'+teams.map(x=>x.team+': '+x.score+' poin').join('\n')+'\n\n'+Object.values(g.players).map(p=>p.username+': '+p.score+' poin').join('\n'))})}
+  else sendQuestion(sock,jid,g);return true;
+ }
+ if(g.status==='playing'&&g.game==='sambungkata'&&/^\.kata\s+/i.test(t)){
+  const current=g.turnOrder[g.turnIndex%g.turnOrder.length],word=t.replace(/^\.kata\s+/i,'').trim().toLowerCase();
+  if(sender!==current){await send('Belum giliranmu. Sekarang giliran '+g.players[current].username+'.');return true}
+  if(!/^[a-z]{2,20}$/.test(word)){await send('Kirim satu kata tanpa spasi. Contoh: .kata apel');return true}
+  if(g.lastWord&&word[0]!==g.lastWord.slice(-1)){g.turnIndex++;save(jid,g);await send('❌ Tidak nyambung! Giliran dilewati.');return true}
+  g.lastWord=word;g.players[sender].score++;g.turnIndex++;save(jid,g);const next=g.turnOrder[g.turnIndex%g.turnOrder.length];await send('✅ '+g.players[sender].username+': '+word+'\nGiliran berikutnya: '+g.players[next].username);return true;
+ }
+ if(t==='.gamestatus'){await send('Game: '+GAME_RULES[g.game]?.[0]+'\nMode: '+g.mode+'\nStatus: '+g.status+'\nPeserta: '+Object.keys(g.players).length+'\nNama lengkap: '+Object.values(g.players).filter(p=>p.username).length);return true}
+ if(t==='.gameend'&&sender===g.creator){g.status='ended';g.poll_closed=true;const timer=pollTimers.get(jid);if(timer)clearTimeout(timer);pollTimers.delete(jid);save(jid,g);await send('Sesi game diakhiri host.');return true}
  return false;
 }
 async function handle(sock,m){
@@ -108,7 +148,7 @@ async function handle(sock,m){
  const group=jid.endsWith('@g.us'),sender=clean(m.key.participant||jid),t=textOf(m).trim();
  if(group&&await media(sock,m,jid))return;
  if(t==='.menu'){
-  await sock.sendMessage(jid,{text:reply('🤖 ELL_SIGMA WHATSAPP BOT v27.0\n\n🎮 GAME (grup)\n.game [nama]\nMengerti [Username]\n.gamestart\n.gamestatus\n.gameend\n\n🖼️ MEDIA\nKirim foto untuk stiker biasa atau video untuk sound sticker (animasi + audio asli dalam satu stiker).\n\n📞 CALL (grup)\n.callgroup')},{quoted:m});
+  await sock.sendMessage(jid,{text:reply('👋 HALO! SELAMAT DATANG DI ELL_SIGMA!\n\nAku Ell_Sigma, bot WhatsApp yang siap nemenin grup kamu. ✨\n\n╭──「 🤖 MENU UTAMA 」\n│ 🎮 .games — daftar permainan\n│ 🖼️ Kirim foto — buat stiker\n│ 🎞️ Kirim video — buat sound sticker\n│ 📞 .callgroup — tag anggota grup\n╰──────────────\n\n╭──「 🎮 GAME MULTIPLAYER 」\n│ .game [game] [mode]\n│ MENGERTI — ikut bermain\n│ .gamelock — tutup pendaftaran (host)\n│ .nama [nama] — isi nama peserta\n│ .gamestart — mulai (host)\n│ .gamestatus — status game\n│ .gameend — akhiri game (host)\n│ .jawab [jawaban] — jawab quiz/tebak kata\n│ .kata [kata] — sambung kata\n╰──────────────\n\nContoh: .game quiz duo\nKetik .games untuk daftar game.')},{quoted:m});
   return;
  }
  if(group&&t){
