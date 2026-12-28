@@ -5,7 +5,7 @@
   "description": "Ell_Sigma WhatsApp group games and media utility bot",
   "main": "index.js",
   "scripts": {
-    "start": "npm install --package-lock=false --no-save --no-audit --no-fund wa-sticker-formatter@5.0.0 && node index.js",
+    "start": "npm install --package-lock=false --no-save --no-audit --no-fund github:AlenVelocity/wa-sticker-formatter#master && node index.js",
     "check": "node --check index.js"
   },
   "engines": {
@@ -16,6 +16,6 @@
     "ffmpeg-static": "^5.2.0",
     "pino": "^9.6.0",
     "sharp": "^0.35.6",
-    "wa-sticker-formatter": "5.0.0"
+    "wa-sticker-formatter": "github:AlenVelocity/wa-sticker-formatter#master"
   }
 }
