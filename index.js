@@ -121,7 +121,29 @@ async function connect(){
  const {state,saveCreds}=await useMultiFileAuthState(AUTH);
  const sock=makeWASocket({auth:state,logger:pino({level:process.env.LOG_LEVEL||'silent'}),printQRInTerminal:true,browser:['Ell_Sigma','Chrome','1.0.0'],markOnlineOnConnect:false,syncFullHistory:false,getMessage:async key=>{for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(g.poll_message_id===key.id&&g.poll_creation_message)return g.poll_creation_message}catch{}}return undefined}});
  sock.ev.on('creds.update',saveCreds);
- sock.ev.on('messages.update',async updates=>{for(const {key,update} of updates){if(!update.pollUpdates?.length)continue;let g=activePolls.get(String(key.id));if(!g){for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const candidate=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(candidate.poll_message_id===key.id){g=candidate;activePolls.set(String(key.id),g);break}}catch{}}}if(!g||g.status!=='voting'||g.poll_closed)continue;g.poll_updates=Array.isArray(g.poll_updates)?g.poll_updates:[];g.poll_updates.push(...update.pollUpdates);save(g.chat_jid||key.remoteJid,g);}});
+  sock.ev.on('messages.update', async (updates) => {
+    for (const { key, update } of updates) {
+      if (!update.pollUpdates?.length) continue;
+      let g = activePolls.get(String(key.id));
+      if (!g) {
+        for (const f of fs.readdirSync(DATA)) {
+          if (!f.endsWith('.json')) continue;
+          try {
+            const candidate = JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8'));
+            if (candidate.poll_message_id === key.id) {
+              g = candidate;
+              activePolls.set(String(key.id), g);
+              break;
+            }
+          } catch {}
+        }
+      }
+      if (!g || g.status !== 'voting' || g.poll_closed) continue;
+      g.poll_updates = Array.isArray(g.poll_updates) ? g.poll_updates : [];
+      g.poll_updates.push(...update.pollUpdates);
+      save(g.chat_jid || key.remoteJid, g);
+    }
+  });
  sock.ev.on('connection.update',u=>{if(u.connection==='open'){console.log('Ell_Sigma v27.0 connected');for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(g.status==='voting'&&!g.poll_closed){const jid=g.chat_jid;if(jid){if(g.poll_message_id)activePolls.set(String(g.poll_message_id),g);scheduleVotingEnd(sock,jid,g)}}}catch{}}}if(u.connection==='close'){const c=u.lastDisconnect?.error?.output?.statusCode;console.log('Connection closed:',c);if(c!==DisconnectReason.loggedOut)setTimeout(connect,3000);else console.log('Logged out: pair again to reconnect')}}); 
  sock.ev.on('messages.upsert',async({messages,type})=>{if(type!=='notify')return;for(const m of messages){try{await handle(sock,m)}catch(e){console.error('[MESSAGE]',e)}}});
 }
