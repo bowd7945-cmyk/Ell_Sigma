@@ -49,11 +49,10 @@ async function media(sock,m,jid){
  if(!a)return false;
  const mime=a.mimetype||'',img=mime.startsWith('image/')&&!mime.includes('gif'),vid=mime.startsWith('video/')||mime==='image/gif'||!!x.videoMessage;
  if(!img&&!vid)return false;
- if(Number(a.fileLength||0)>MAX){await sock.sendMessage(jid,{text:reply('Maaf, ukuran media maksimal 15 MB.')},{quoted:m});return true}
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ellsigma-'));
  try{
   const b=await downloadMediaMessage(m,'buffer',{}, {logger:pino({level:'silent'})});
-  if(!b||b.length>MAX)throw Error('Media melebihi 15 MB atau kosong');
+  if(!b||!b.length)throw Error('Media kosong atau gagal diunduh');
   const input=path.join(dir,'input'),st=path.join(dir,'sticker.webp');fs.writeFileSync(input,b);
   if(img){await sharp(input).rotate().resize(512,512,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).webp({quality:100,lossless:true,effort:6}).toFile(st);
    await sock.sendMessage(jid,{sticker:fs.readFileSync(st),packname:'Ell_Sigma v27.0',author:'Create by Ell_Sigma'},{quoted:m});
