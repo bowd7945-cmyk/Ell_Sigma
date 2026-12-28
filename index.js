@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),path=require('path'),os=require('os'),{spawn}=require('child_process');
-const {default:makeWASocket,DisconnectReason,useMultiFileAuthState,downloadMediaMessage}=require('@whiskeysockets/baileys');
+const {default:makeWASocket,DisconnectReason,useMultiFileAuthState,downloadMediaMessage,getAggregateVotesInPollMessage}=require('@whiskeysockets/baileys');
 const sharp=require('sharp'),ffmpeg=require('ffmpeg-static'),pino=require('pino'),crypto=require('crypto');
 const FOOT='\n\nCreate by Ell_Sigma | v27.0',DATA='./data',AUTH='./auth_info',MAX=15*1024*1024;
 fs.mkdirSync(DATA,{recursive:true});
@@ -8,7 +8,37 @@ const reply=t=>String(t)+FOOT, clean=j=>String(j||'').replace(/:\\d+@/,'@');
 const fileFor=j=>path.join(DATA,j.replace(/[^a-z0-9_-]/gi,'_')+'.json');
 const load=j=>{try{return JSON.parse(fs.readFileSync(fileFor(j),'utf8'))}catch{return null}};
 const save=(j,g)=>fs.writeFileSync(fileFor(j),JSON.stringify(g,null,2));
-const cool=new Map();
+const cool=new Map(),pollTimers=new Map();
+const pollKey=id=>String(id||'');
+async function finishVoting(sock,jid,g){
+ if(!g||g.status!=='voting'||g.poll_closed)return;
+ g.poll_closed=true;g.status='between_rounds';
+ let results=[];
+ try{if(g.poll_creation_message&&Array.isArray(g.poll_updates))results=getAggregateVotesInPollMessage({message:g.poll_creation_message,pollUpdates:g.poll_updates})||[]}catch(e){console.error('[POLL AGGREGATE]',e.message)}
+ const active=new Set(g.poll_participants||[]),counts=[];
+ for(const item of results){
+  const voters=(item.voters||[]).map(clean).filter(id=>active.has(id)&&!g.eliminated_players.includes(id));
+  counts.push({name:item.name,count:voters.length,voters});
+ }
+ counts.sort((a,b)=>b.count-a.count);
+ const top=counts[0]?.count||0, tied=counts.filter(x=>x.count===top&&top>0);
+ let message='⏱️ Waktu voting ronde '+g.round+' selesai.\\n\\n'+counts.map(x=>'• '+x.name+': '+x.count+' suara').join('\\n');
+ if(!top)message+='\\n\\nTidak ada suara sah. Tidak ada eliminasi.';
+ else if(tied.length!==1)message+='\\n\\n⚖️ Hasil seri. Tidak ada pemain yang dieliminasi.';
+ else{
+  const loser=counts[0],entry=Object.entries(g.players).find(([id,p])=>active.has(id)&&p.username===loser.name);
+  if(entry){g.eliminated_players.push(entry[0]);message+='\\n\\n❌ '+loser.name+' TERELIMINASI otomatis!';}
+  else message+='\\n\\nTidak dapat mencocokkan nama pemain; eliminasi dibatalkan.';
+ }
+ g.poll_updates=[];g.poll_creation_message=null;g.poll_message_id=null;g.poll_participants=[];save(jid,g);
+ const timer=pollTimers.get(jid);if(timer)clearTimeout(timer);pollTimers.delete(jid);
+ await sock.sendMessage(jid,{text:reply(message+'\\n\\nHost dapat memulai ronde berikutnya dengan .gamestart. Pemain tereliminasi tidak akan masuk polling berikutnya.')});
+}
+function scheduleVotingEnd(sock,jid,g){
+ const old=pollTimers.get(jid);if(old)clearTimeout(old);
+ const delay=Math.max(0,(g.poll_deadline||Date.now()+60000)-Date.now());
+ pollTimers.set(jid,setTimeout(()=>finishVoting(sock,jid,g).catch(e=>console.error('[POLL FINISH]',e)),delay));
+}
 function allowed(id){const n=Date.now();if(n-(cool.get(id)||0)<5000)return false;cool.set(id,n);return true}
 function textOf(m){const x=m.message||{};return x.conversation||x.extendedTextMessage?.text||x.imageMessage?.caption||x.videoMessage?.caption||''}
 function validName(n){return /[A-Za-zÀ-ÖØ-öø-ÿ]/u.test(n)&&/^[\p{L}\p{N}_ -]{2,20}$/u.test(n)}
@@ -58,13 +88,14 @@ async function gameCommand(sock,m,jid,sender,t){
   const players=Object.entries(g.players).filter(([id])=>!g.eliminated_players.includes(id));
   if(players.length<4){await sock.sendMessage(jid,{text:reply('Minimal 4 pemain harus mendaftar.')});return true}
   if(players.some(([,p])=>!p.confirmed)){await sock.sendMessage(jid,{text:reply('Semua pemain wajib konfirmasi.')});return true}
-  g.status='voting';g.round++;g.votes={};
+  g.status='voting';g.round++;g.poll_updates=[];g.poll_closed=false;g.poll_deadline=Date.now()+60000;
   const poll=await sock.sendMessage(jid,{poll:{name:'🗳️ VOTING RONDE '+g.round+' — '+g.game,values:players.map(([,p])=>p.username),selectableCount:1}});
-  g.poll_message_id=poll.key.id;g.poll_session_id=g.session_id;g.poll_participants=players.map(([id])=>id);save(jid,g);
-  await sock.sendMessage(jid,{text:reply('Polling resmi dibuat. Catatan: rekap suara dan eliminasi otomatis belum tersedia pada build ini; host perlu memverifikasi hasil polling.')});return true;
+  g.poll_message_id=poll.key.id;g.poll_session_id=g.session_id;g.poll_participants=players.map(([id])=>id);g.poll_creation_message=poll.message;save(jid,g);
+  scheduleVotingEnd(sock,jid,g);
+  await sock.sendMessage(jid,{text:reply('🗳️ Polling resmi aktif selama 60 detik. Suara akan direkap otomatis dan pemain dengan suara terbanyak akan dieliminasi. Jika seri, tidak ada eliminasi.')});return true;
  }
  if(t==='.gamestatus'){await sock.sendMessage(jid,{text:reply('Game: '+g.game+'\nStatus: '+g.status+'\nPeserta: '+Object.keys(g.players).length+'\nTereliminasi: '+g.eliminated_players.length)});return true}
- if(t==='.gameend'&&sender===g.creator){g.status='ended';save(jid,g);await sock.sendMessage(jid,{text:reply('Sesi game diakhiri.')});return true}
+ if(t==='.gameend'&&sender===g.creator){g.status='ended';g.poll_closed=true;const timer=pollTimers.get(jid);if(timer)clearTimeout(timer);pollTimers.delete(jid);save(jid,g);await sock.sendMessage(jid,{text:reply('Sesi game diakhiri.')});return true}
  return false;
 }
 async function handle(sock,m){
@@ -83,9 +114,10 @@ async function handle(sock,m){
 }
 async function connect(){
  const {state,saveCreds}=await useMultiFileAuthState(AUTH);
- const sock=makeWASocket({auth:state,logger:pino({level:process.env.LOG_LEVEL||'silent'}),printQRInTerminal:true,browser:['Ell_Sigma','Chrome','1.0.0'],markOnlineOnConnect:false,syncFullHistory:false});
+ const sock=makeWASocket({auth:state,logger:pino({level:process.env.LOG_LEVEL||'silent'}),printQRInTerminal:true,browser:['Ell_Sigma','Chrome','1.0.0'],markOnlineOnConnect:false,syncFullHistory:false,getMessage:async key=>{for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(g.poll_message_id===key.id&&g.poll_creation_message)return g.poll_creation_message}catch{}}return undefined}});
  sock.ev.on('creds.update',saveCreds);
- sock.ev.on('connection.update',u=>{if(u.connection==='open')console.log('Ell_Sigma v27.0 connected');if(u.connection==='close'){const c=u.lastDisconnect?.error?.output?.statusCode;console.log('Connection closed:',c);if(c!==DisconnectReason.loggedOut)setTimeout(connect,3000);else console.log('Logged out: pair again to reconnect')}}); 
+ sock.ev.on('messages.update',async updates=>{for(const {key,update} of updates){if(!update.pollUpdates?.length)continue;for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;let g;try{g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'))}catch{continue}if(g.poll_message_id!==key.id||g.status!=='voting'||g.poll_closed)continue;g.poll_updates=Array.isArray(g.poll_updates)?g.poll_updates:[];g.poll_updates.push(...update.pollUpdates);fs.writeFileSync(path.join(DATA,f),JSON.stringify(g,null,2));break;}}});
+ sock.ev.on('connection.update',u=>{if(u.connection==='open'){console.log('Ell_Sigma v27.0 connected');for(const f of fs.readdirSync(DATA)){if(!f.endsWith('.json'))continue;try{const g=JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'));if(g.status==='voting'&&!g.poll_closed){const jid=f.slice(0,-5).replace(/_/g,'-');scheduleVotingEnd(sock,jid,g)}}catch{}}}if(u.connection==='close'){const c=u.lastDisconnect?.error?.output?.statusCode;console.log('Connection closed:',c);if(c!==DisconnectReason.loggedOut)setTimeout(connect,3000);else console.log('Logged out: pair again to reconnect')}}); 
  sock.ev.on('messages.upsert',async({messages,type})=>{if(type!=='notify')return;for(const m of messages){try{await handle(sock,m)}catch(e){console.error('[MESSAGE]',e)}}});
 }
 connect().catch(e=>{console.error(e);process.exit(1)});
